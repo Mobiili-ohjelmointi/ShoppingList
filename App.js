@@ -1,12 +1,86 @@
+import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, TextInput, Button, FlatList, TouchableOpacity } from 'react-native';
+import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { getDatabase, ref, push, onValue, remove } from 'firebase/database';
+
+import { app } from './firebaseConfig';
+
+const database = getDatabase(app);
 
 export default function App() {
+
+  const [item, setItem] = useState('');
+  const [amount, setAmount] = useState('');
+  const [shoppingList, setShoppingList] = useState([]);
+
+  useEffect(() => {
+    const itemsRef = ref(database, 'items/');
+    onValue(itemsRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        const listitems = Object.keys(data).map(key => ({
+          id: key,
+          ...data[key]
+        }));
+        setShoppingList(listitems);
+      } else {
+        setShoppingList([]);
+      }
+    });
+  }, []);
+
+  const saveItem = () => {
+    if (item.length > 0) {
+      push(ref(database, 'items/'), {
+        item: item,
+        amount: amount
+      });
+      setItem('');
+      setAmount('');
+    }
+  };
+
+  const deleteItem = (id) => {
+    remove(ref(database, `items/${id}`));
+  };
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.js to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container}>
+        <TextInput style={styles.input}
+          placeholder='Item'
+          onChangeText={text => setItem(text)}
+          value={item}
+        />
+
+        <TextInput style={styles.input}
+          placeholder='Amount'
+          onChangeText={text => setAmount(text)}
+          value={amount}
+        />
+
+        <View style={styles.buttons}>
+          <Button title='SAVE' onPress={saveItem} />
+        </View>
+
+        <Text style={styles.title}>Shopping List</Text>
+        <FlatList
+          data={shoppingList}
+          keyExtractor={item => item.id}
+          renderItem={({ item }) => (
+            <View style={styles.listItemContainer}>
+              <Text style={styles.listItem}>{item.item}, {item.amount}</Text>
+              <TouchableOpacity onPress={() => deleteItem(item.id)}>
+                <Text style={styles.boughtText}> Bought</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        />
+        <StatusBar style='auto' />
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
@@ -16,5 +90,51 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  input: {
+    width: '50%',
+    borderColor: 'gray',
+    borderWidth: 1,
+    marginBottom: 10,
+    padding: 10,
+    textAlign: 'center',
+  },
+
+  buttons: {
+    flexDirection: 'row',
+    marginTop: 10,
+    justifyContent: 'space-between',
+  },
+
+  title: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: 'blue',
+    marginTop: 20,
+    marginBottom: 10,
+  },
+
+  listItem: {
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 5,
+  },
+
+  list: {
+    width: '80%',
+  },
+
+  listItemContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+
+  boughtText: {
+    fontSize: 16,
+    color: 'blue',
+    marginLeft: 10,
   },
 });
